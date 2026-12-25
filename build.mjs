@@ -5,7 +5,7 @@ const font = readFileSync('node_modules/@fontsource/bowlby-one/files/bowlby-one-
 const css = `@font-face{font-family:"Bowlby One";src:url(data:font/woff2;base64,${font}) format("woff2")}` + readFileSync('src/style.css', 'utf8');
 mkdirSync('docs', { recursive: true });
 writeFileSync('docs/index.html', `<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<html lang="en"><head><meta charset="utf-8"><script>if(location.protocol==='http:'&&!/^(localhost|127\\.|192\\.168\\.|10\\.)/.test(location.hostname))location.replace('https:'+location.href.slice(5))</script><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Bowlful</title><meta name="description" content="A party game about the people in the room."><meta name="robots" content="noindex"><meta name="theme-color" content="#07624a"><meta name="referrer" content="no-referrer">
 <link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png">
 <style>${css}</style></head><body data-theme="home"><main id="app"></main><noscript>Bowlful needs JavaScript.</noscript><script>${js}</script></body></html>`);

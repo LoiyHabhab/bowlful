@@ -83,3 +83,9 @@ test('time left when the bowl empties is saved for that team only', () => {
   g = R.commitTurn(turn(g, 1), 9000); assert.equal(g.teams[1].carry, 0); assert.equal(g.teams[0].carry, 21000);
   g = R.commitTurn(turn(g, 1), 9000); assert.equal(g.teams[0].carry, 0);
 });
+
+test('fastest guess counts all the time a card was on screen', () => {
+  let g = R.startTurn(R.begin(mk(6, ['A', 'B'])), () => 0); const first = g.turn.current; g = R.answer(g, 'skip', 3000, () => 0);
+  while (g.phase === 'turn' && g.turn.current !== first) g = R.answer(g, 'got', 5000, () => 0); g = R.answer(g, 'got', 100, () => 0); assert.equal(g.turn.got.find(x => x.id === first).ms, 3100);
+});
+test('joiners and flags survive cleaning', () => { for (const s of ['می\u200cخواهم', '🏴󠁧󠁢󠁥󠁮󠁧󠁿', '👨\u200d👩\u200d👧']) assert.equal(R.clean(s), s); assert.equal(R.clean('\u200d\u200c'), ''); });

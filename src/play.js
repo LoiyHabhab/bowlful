@@ -20,15 +20,15 @@ export function game() {
 }
 const BANTER = ['', 'Same cards as before. Remember what people said.', 'Same cards again, and no words this time.', 'One last time with the same cards.'];
 function intro(g, th) {
-  const r = R.roundOf(g);
-  show(th, 'intro', quit(), h('div', { class: 'middle' }, bowl(16, ROUND_MOODS[g.rounds[g.round]], 'xl enter'), pips(g), h('h1', { class: 'big' }, r.name), h('p', { class: 'lead rule' }, r.rule), g.round > 0 && h('p', { class: 'lead' }, BANTER[Math.min(g.round, 3)], !R.isCoop(g) && ` ${g.teams[g.team].name} starts.`)),
-    g.round > 0 && scores(g), h('div', { class: 'foot' }, fixLast(), btn('Start round', () => { arm(); setGame(R.begin(g)); }, '', 'play')));
+  const r = R.roundOf(g), hard = g.round > 0 && R.toughest(g);
+  show(th, 'intro', quit(), g.round > 0 && scores(g), h('div', { class: 'middle' }, bowl(16, ROUND_MOODS[g.rounds[g.round]], 'xl enter'), pips(g), h('h1', { class: 'big' }, r.name), h('p', { class: 'lead rule' }, r.rule), g.round > 0 && h('p', { class: 'lead' }, hard ? 'Same cards as before.' : BANTER[Math.min(g.round, 3)], !R.isCoop(g) && ` ${g.teams[g.team].name} starts.`), hard && h('p', { class: 'tough' }, h('small', {}, `Toughest so far, at ${hard.secs} seconds`), h('b', {}, hard.card.text), null)),
+    h('div', { class: 'foot' }, fixLast(), btn('Start round', () => { arm(); setGame(R.begin(g)); }, '', 'play')));
   sound('round');
 }
 function ready(g, th) {
   const r = R.roundOf(g), who = R.giver(g), team = g.teams[g.team].name, coop = R.isCoop(g), carry = g.secs ? g.teams[g.team].carry : 0;
   show(th, 'ready', quit(), scores(g), h('div', { class: 'middle' }, bowl(g.bowl.length, ROUND_MOODS[g.rounds[g.round]]), h('p', { class: 'eyebrow' }, 'Hand the phone to'), h('h1', { class: 'big' }, who ?? (coop ? 'The next player' : team)),
-    h('p', { class: 'lead' }, who ? (coop ? 'Everyone else guesses.' : `Guessing: ${team}`) : 'Pick someone who hasn’t given clues yet.'), h('p', { class: 'panel remind' }, h('b', {}, r.name), h('span', {}, r.rule)), h('p', { class: 'count' }, `${plural(g.bowl.length, 'card')} left in the bowl`, carry >= 1000 && `, and ${plural(Math.round(carry / 1000), 'bonus second')} saved`)),
+    h('p', { class: 'lead' }, who ? (coop ? 'Everyone else guesses.' : `Guessing: ${team}`) : g.teams[g.team].turns ? 'Someone new gives the clues.' : 'Choose who gives clues first.'), g.bowl.length < g.cards.length && h('p', { class: 'panel remind' }, h('b', {}, r.name), h('span', {}, r.rule)), h('p', { class: 'count' }, `${plural(g.bowl.length, 'card')} left in the bowl`, carry >= 1000 && `, and ${plural(Math.round(carry / 1000), 'bonus second')} saved`)),
     h('div', { class: 'foot' }, fixLast(), btn(g.secs ? `Start the clock` : 'Start the turn', () => { arm(); wake(); sound('go'); clock = { left: g.secs * 1000 + carry, shown: 0 }; S.clock = null; S.lastReview = null; setGame(R.startTurn(g)); }, '', 'play')));
 }
 function turn(g, th) {
@@ -36,7 +36,7 @@ function turn(g, th) {
   const timed = g.secs > 0; let last = performance.now(), paused = document.hidden, busy = last + 350, warned = 6; // ignore a double tap on Start
   const fill = h('i'), bar = h('div', { class: 'bar', 'aria-hidden': 'true' }, fill), time = h('div', { class: 'time', role: 'timer' });
   const card = h('div', { class: 'slip', 'aria-live': 'assertive' }, R.cardOf(g, g.turn.current).text), deck = h('div', { class: 'deck' }, card), n = h('p', { class: 'tallying' });
-  const un = h('button', { type: 'button', class: 'link', onclick: () => { S.game = R.undo(S.game); clock.shown = 0; save(); paint(); } }, icon('undo'), 'Undo');
+  const un = h('button', { type: 'button', class: 'link', onclick: () => { if (paused) return; clock.shown += S.game.turn.spent.at(-1)?.ms ?? 0; S.game = R.undo(S.game); save(); paint(); } }, icon('undo'), 'Undo');
   const drain = () => { fill.style.transform = `scaleX(${Math.max(0, Math.min(1, clock.left / (g.secs * 1000)))})`; bar.classList.toggle('low', clock.left <= 10000); document.body.classList.toggle('hurry', clock.left <= 5000); };
   const toss = kind => {
     if (calm()) return; const old = card.cloneNode(true); old.className = 'slip ghost'; old.setAttribute('aria-hidden', 'true'); old.removeAttribute('aria-live'); deck.append(old);
@@ -66,13 +66,16 @@ function turn(g, th) {
   };
   function tick() {
     const now = performance.now(), d = now - last; last = now; if (paused || !clock) return;
+    if (d > 2500) return pause(); // the phone was asleep: don't take that off the clock
     clock.shown += d; if (!timed) return; clock.left -= d; drain(); const s = Math.max(0, Math.ceil(clock.left / 1000));
     if (time.textContent !== String(s)) { time.textContent = s; time.classList.toggle('low', s <= 10); S.clock = { ...clock }; save(); if (s < warned && s > 0) { warned = s; sound('tick'); } }
     if (clock.left <= 0) { sound('up'); navigator.vibrate?.([200, 80, 200]); finish(R.endTurn(S.game, clock.shown), 'time'); }
   }
-  const resume = () => { veil.hidden = true; last = performance.now(); paused = false; arm(); wake(); };
+  const behind = on => { for (const el of veil.parentNode?.children ?? []) if (el !== veil) el.inert = on; };
+  const resume = () => { veil.hidden = true; behind(false); last = performance.now(); paused = false; arm(); wake(); };
   const veil = h('div', { class: 'veil', hidden: true, role: 'dialog', 'aria-label': 'Paused' }, bowl(12, 'hungry'), h('b', {}, 'Paused'), h('p', { class: 'lead' }, 'The card is hidden and the clock has stopped.'), btn('Carry on', resume, '', 'play'), btn('End this turn now', () => finish(R.endTurn(S.game, clock.shown)), 'quiet'), link('Leave to the home screen', () => go('home')));
-  const pause = () => { tick(); if (!clock) return; paused = true; veil.hidden = false; S.clock = { ...clock }; save(); };
+  const pause = () => { if (paused) return; tick(); if (!clock || paused) return; hold(); S.clock = { ...clock }; save(); };
+  const hold = () => { paused = true; veil.hidden = false; behind(true); veil.querySelector('.btn').focus(); };
   const vis = () => { if (document.hidden && clock) pause(); };
   const keys = e => { if (e.repeat || paused) return; if (e.key === 'ArrowRight') press('got')(); else if (e.key === 'ArrowLeft') press('skip')(); };
   document.addEventListener('visibilitychange', vis); document.addEventListener('keydown', keys);
@@ -80,14 +83,14 @@ function turn(g, th) {
   show(th, 'turn', timed && bar, h('div', { class: 'row top' }, h('button', { type: 'button', class: 'back', onclick: pause }, icon('pause'), 'Pause'), timed ? time : h('button', { type: 'button', class: 'btn small', onclick: () => finish(R.endTurn(S.game, clock.shown)) }, 'End turn'), n),
     h('div', { class: 'middle' }, h('p', { class: 'eyebrow chip' }, R.ROUNDS[right].name), deck, un), h('div', { class: 'foot two' }, btn('Skip', press('skip'), 'quiet', 'skip'), btn('Got it', press('got'), 'yes', 'check')), veil);
   if (timed) { time.textContent = Math.ceil(clock.left / 1000); drain(); } paint();
-  if (S.clock) { paused = true; veil.hidden = false; }
+  if (S.clock) hold();
   const timer = setInterval(tick, 100);
   onLeave(() => { clearInterval(timer); clearTimeout(curtain); document.querySelector('.curtain')?.remove(); document.body.classList.remove('hurry'); document.removeEventListener('visibilitychange', vis); document.removeEventListener('keydown', keys); });
 }
-const cheer = n => n === 0 ? 'Tough one' : n < 3 ? 'Not bad' : n < 6 ? 'Nice work' : n < 9 ? 'On fire' : 'Unreal';
+const cheer = n => n === 0 ? 'The bowl wins that one' : n < 3 ? 'Not bad' : n < 6 ? 'Nice work' : n < 9 ? 'On fire' : 'Unreal';
 function review(g, th) {
   const won = g.turn.review.filter(r => r.got).length, who = R.giver(g), empty = won === g.bowl.length;
-  show(th, 'review', h('div', { class: 'middle top-align' }, h('div', { class: 'row tallyhead' }, h('div', {}, h('p', { class: 'eyebrow' }, `${cheer(won)}${who ? ', ' + who : ''}`), h('h1', { class: 'big' }, `${won} guessed`)), bowl(won * 2, won > 5 ? 'win' : won ? 'happy' : 'hungry', 'sm')),
+  show(th, 'review', h('div', { class: 'middle top-align' }, h('div', { class: 'row tallyhead' }, h('div', {}, h('p', { class: 'eyebrow' }, `${cheer(won)}${who ? ', ' + who : ''}`), h('h1', { class: 'big' }, `${won} guessed`)), won < 10 && bowl(won * 2, won > 5 ? 'win' : won ? 'happy' : 'hungry', 'sm')),
     h('p', { class: 'lead' }, 'Tap a card to fix a mistake.'), h('ul', { class: 'checks' }, g.turn.review.map(r => h('li', {}, h('button', { type: 'button', id: 'k' + r.id, 'aria-pressed': String(r.got), onclick: () => setGame(R.toggle(g, r.id)) }, h('span', {}, R.cardOf(g, r.id).text), h('b', {}, icon(r.got ? 'check' : 'bowl'), r.got ? 'Got it' : 'Back in bowl')))))),
     h('div', { class: 'foot' }, empty && h('p', { class: 'count' }, 'The bowl is empty!'), btn(empty ? (g.round === g.rounds.length - 1 ? 'See who won' : 'Next round') : 'Next turn', () => { const G = R.commitTurn(g, g.secs ? g.leftMs : 0); S.lastReview = G.phase === 'over' ? null : g; if (G.phase === 'over') { finishGame(G); sound('win'); } setGame(G); }, '', 'next')));
 }

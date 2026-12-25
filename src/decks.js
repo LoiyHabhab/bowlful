@@ -530,6 +530,9 @@ export const DECKS = [
   },
 ];
 
+// Mixed in when the players' names are known. Kind, visual, and short enough for a 20-letter name.
+export const STARRING = ['riding a dinosaur', 'stuck in a tree', 'winning the lottery', 'on the moon', 'meeting a bear', 'lost in a maze', 'as a superhero', 'on roller skates', 'taming a lion',
+  'in a food fight', 'learning to surf', 'as a wizard', 'chased by geese', 'on a trampoline', 'joins the circus', 'finds treasure', 'milking a cow', 'in a hot tub', 'on a tiny bicycle', 'vs. a vending machine', 'wrestling a tent', 'as a movie star', 'walking ten dogs', 'in a snowball fight'];
 export const OCCASIONS = [
   {
     id: 'friends',

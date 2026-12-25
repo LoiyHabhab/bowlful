@@ -6,8 +6,8 @@ import { S, onRender } from './state.js';
 
 const { incoming, ...rest } = setup, screens = { ...rest, game, night };
 function render() {
-  const m = /^#join(?:=(\w+))?$/.exec(location.hash);
-  if (m) return join(m[1]);
+  const m = /^#join(?:=(\w+)(?:\.(\w+))?)?$/.exec(location.hash);
+  if (m) return join(m[1], m[2]);
   if (location.hash.startsWith('#c=')) return incoming(location.href);
   (screens[S.screen] ?? setup.home)();
 }

@@ -19,11 +19,11 @@ export function h(tag, props = {}, ...kids) {
 }
 export const btn = (label, onclick, cls = '', ic) => h('button', { type: 'button', class: 'btn ' + cls, onclick }, ic && icon(ic), h('span', {}, label));
 export const link = (label, onclick, ic) => h('button', { type: 'button', class: 'link', onclick }, ic && icon(ic), label);
-export const pick = (label, on, onclick, extra) => h('button', { type: 'button', class: 'chip-btn', 'aria-pressed': String(on), onclick }, extra, h('span', {}, label));
+export const pick = (label, on, onclick, extra, id) => h('button', { type: 'button', id, class: 'chip-btn', 'aria-pressed': String(on), onclick }, extra, h('span', {}, label));
 
 let cleanup = null;
 export const onLeave = f => { cleanup = f; };
-let lastView = '';
+let lastView = '', arriving;
 /** view: a name for the screen. Redrawing the same view keeps scroll and focus where they were. */
 export function show(theme, view, ...kids) {
   cleanup?.(); cleanup = null;
@@ -32,6 +32,8 @@ export function show(theme, view, ...kids) {
   $app.classList.toggle('still', !!same);
   $app.replaceChildren(...kids.flat(9).filter(Boolean));
   if (same) { scrollTo(0, y); if (id) document.getElementById(id)?.focus({ preventScroll: true }); return; }
+  // A double tap must not press the main button of the screen that just arrived.
+  document.body.classList.add('fresh'); clearTimeout(arriving); arriving = setTimeout(() => document.body.classList.remove('fresh'), 400);
   scrollTo(0, 0); const head = $app.querySelector('h1'); if (head) { head.tabIndex = -1; head.focus({ preventScroll: true }); }
 }
 export function toast(msg) {
@@ -39,7 +41,7 @@ export function toast(msg) {
   const t = h('div', { class: 'toast', role: 'status' }, msg); document.body.append(t); setTimeout(() => t.remove(), 2600);
 }
 export function qr(text, label) {
-  const q = qrcode(0, 'M'); q.addData(text); q.make();
+  const q = qrcode(0, text.length > 300 ? 'L' : 'M'); q.addData(text); q.make();
   const n = q.getModuleCount(), px = Math.max(4, Math.floor(900 / (n + 8))), c = h('canvas', { width: (n + 8) * px, height: (n + 8) * px, class: 'qr' });
   const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.fillStyle = '#000';
   for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (q.isDark(r, k)) x.fillRect((k + 4) * px, (r + 4) * px, px, px);
@@ -50,5 +52,5 @@ export const share = async (data, copy) => {
   try { await navigator.clipboard.writeText(copy); toast('Copied'); } catch { toast('Could not copy. Select it by hand.'); }
 };
 let lock;
-export const wake = async () => { try { lock = await navigator.wakeLock?.request('screen'); } catch { /* unsupported */ } };
+export const wake = async () => { sleep(); try { lock = await navigator.wakeLock?.request('screen'); } catch { /* unsupported */ } };
 export const sleep = () => { lock?.release?.().catch?.(() => {}); lock = null; };

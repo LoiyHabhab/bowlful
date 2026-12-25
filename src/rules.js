@@ -1,7 +1,7 @@
 // Pure game rules: no DOM, no storage. Reusable by the native app later.
 export const ROUNDS = {
-  describe: { name: 'Describe it', rule: 'Say anything except the words on the card.' },
-  word: { name: 'One word', rule: 'One single word per card. Choose it well.' },
+  describe: { name: 'Describe it', rule: 'Say anything except the words on the card. Close enough counts.' },
+  word: { name: 'One word', rule: 'One single word per card, so choose it well.' },
   act: { name: 'Act it out', rule: 'No talking and no sounds. Just act.' },
   blanket: { name: 'Under a blanket', rule: 'Act it out from under a blanket, coat or towel.' },
   sounds: { name: 'Sound effects', rule: 'Noises only. No words and no acting.' },
@@ -12,19 +12,22 @@ export const CLASSIC = ['describe', 'word', 'act'];
 export const roundOf = g => ROUNDS[g.rounds[g.round]];
 export const MIN_CARDS = 6, MAX_TEXT = 40, MAX_NAME = 20, MAX_PER_GUEST = 8;
 
-export const clean = (s, max = MAX_TEXT) =>
-  [...String(s ?? '').replace(/\p{Cc}|(?!\u200d)\p{Cf}/gu, ' ').replace(/\s+/g, ' ').trim()].slice(0, max).join('').trim();
+// Joiners (Persian, family emoji) and flag tags are kept; other invisible characters go.
+export const clean = (s, max = MAX_TEXT) => {
+  const t = [...String(s ?? '').replace(/\p{Cc}|(?![\u200c\u200d\u{E0020}-\u{E007F}])\p{Cf}/gu, ' ').replace(/\s+/g, ' ').trim()].slice(0, max).join('').trim();
+  return /[^\p{Cf}\s]/u.test(t) ? t : '';
+};
 const key = s => s.toLocaleLowerCase();
 
-/** Merge new card texts into a list; blank and duplicate cards are dropped. */
-export function addCards(cards, texts, by = '') {
+/** Merge new card texts into a list; blank and duplicate cards are dropped. from: the guest's id, if any. */
+export function addCards(cards, texts, by = '', from) {
   const seen = new Set(cards.map(c => key(c.text)));
   const out = [...cards];
   let next = cards.reduce((m, c) => Math.max(m, c.id + 1), 0), added = 0;
   for (const t of texts) {
     const text = clean(t);
     if (!text || seen.has(key(text))) continue;
-    seen.add(key(text)); out.push({ id: next++, text, by: clean(by, MAX_NAME) }); added++;
+    seen.add(key(text)); out.push({ id: next++, text, by: clean(by, MAX_NAME), ...(from && { from }) }); added++;
   }
   return { cards: out, added };
 }
@@ -78,7 +81,7 @@ export function answer(g, kind, ms, rnd = Math.random) {
   const { history, ...snap } = t;
   const turn = {
     ...t, history: [...history, snap],
-    got: kind === 'got' ? [...t.got, { id: t.current, ms }] : t.got,
+    got: kind === 'got' ? [...t.got, { id: t.current, ms: t.spent.reduce((a, s) => a + (s.id === t.current ? s.ms : 0), ms) }] : t.got,
     skipped: kind === 'skip' && !t.skipped.includes(t.current) ? [...t.skipped, t.current] : t.skipped,
     spent: [...t.spent, { id: t.current, ms, skip: kind === 'skip' }],
   };
@@ -112,7 +115,7 @@ export function commitTurn(g, leftMs = 0) {
   if (won.length && (!bestTurn || won.length > bestTurn.n)) bestTurn = { n: won.length, team: g.team, round: g.round, by: who };
   const teams = g.teams.map((t, i) => i !== g.team ? t : { ...t, turns: t.turns + 1, carry: g.bowl.length === won.length ? Math.max(0, leftMs) : 0, rounds: t.rounds.map((n, r) => r === g.round ? n + won.length : n) });
   const bowl = g.bowl.filter(id => !won.includes(id));
-  const base = { ...g, teams, bowl, stats, fastest, bestTurn, givers, turns: g.turns + 1, turn: null, team: (g.team + 1) % g.teams.length };
+  const base = { ...g, teams, bowl, stats, fastest, bestTurn, givers, turns: g.turns + 1, perRound: { ...g.perRound, [g.round]: (g.perRound?.[g.round] ?? 0) + 1 }, turn: null, team: (g.team + 1) % g.teams.length };
   if (bowl.length) return { ...base, phase: 'ready' };
   if (g.round === g.rounds.length - 1) return { ...base, phase: 'over' };
   return { ...base, phase: 'round', round: g.round + 1, team: trailing(base), bowl: g.cards.map(c => c.id) };
@@ -121,6 +124,16 @@ export function commitTurn(g, leftMs = 0) {
 function trailing(g) {
   const low = Math.min(...g.teams.map(total));
   for (let i = 0; i < g.teams.length; i++) { const t = (g.team + i) % g.teams.length; if (total(g.teams[t]) === low) return t; }
+}
+/** The card that has eaten the most time so far, if it was a real struggle. */
+export function toughest(g) {
+  const [id, s] = Object.entries(g.stats).sort((a, b) => b[1].ms - a[1].ms)[0];
+  return s.ms >= 8000 ? { card: cardOf(g, +id), secs: Math.round(s.ms / 1000) } : null;
+}
+/** Up to four cards worth voting for: a struggle, a flash, a skip magnet, then handwritten ones. */
+export function finalists(g) {
+  const by = f => [...g.cards].sort((a, b) => f(g.stats[b.id]) - f(g.stats[a.id]))[0], own = g.cards.filter(c => c.by);
+  return [...new Set([by(s => s.ms), g.fastest && cardOf(g, g.fastest.id), by(s => s.skips), ...own.filter((_, i) => i % 3 === 1), ...own, ...g.cards].filter(Boolean))].slice(0, 4);
 }
 /** Bonus round after the game is over, with the same cards. */
 export function addRound(g, id) {

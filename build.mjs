@@ -7,6 +7,7 @@ mkdirSync('docs', { recursive: true });
 writeFileSync('docs/index.html', `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><script>if(location.protocol==='http:'&&!/^(localhost|127\\.|192\\.168\\.|10\\.)/.test(location.hostname))location.replace('https:'+location.href.slice(5))</script><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Bowlful</title><meta name="description" content="A party game about the people in the room."><meta name="robots" content="noindex"><meta name="theme-color" content="#07624a"><meta name="referrer" content="no-referrer">
+<meta property="og:title" content="Bowlful"><meta property="og:description" content="A party game about the people in the room. Write a few cards, then try to guess everyone else’s."><meta property="og:image" content="https://loiyhabhab.com/bowlful/share.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
 <link rel="manifest" href="manifest.webmanifest"><meta name="apple-mobile-web-app-title" content="Bowlful"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png">
 <style>${css}</style></head><body data-theme="home"><main id="app"></main><noscript>Bowlful needs JavaScript.</noscript><script>${js}</script></body></html>`);

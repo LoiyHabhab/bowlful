@@ -2,7 +2,7 @@
 
 A party game about the people in the room. Everyone writes a few names, places and inside jokes, then teams guess the same cards three ways: **describe it**, **one word**, **act it out**. If the room wants more, add a bonus round under a blanket.
 
-<p><img src="screenshots/home.png" width="230" alt="Home screen"> <img src="screenshots/turn.png" width="230" alt="A turn in progress"> <img src="screenshots/over.png" width="230" alt="Final score"></p>
+<p><img src="screenshots/home.png" width="230" alt="Home screen"> <img src="screenshots/turn.png" width="230" alt="A turn in progress"> <img src="screenshots/round.png" width="230" alt="Start of round two"></p>
 
 This is a web test version, made to find out whether real groups enjoy it before building a native app. "Bowlful" is a working title.
 

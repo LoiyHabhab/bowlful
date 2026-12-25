@@ -42,6 +42,17 @@ const MOODS = {
   blanket: { e: 'open', m: 'smile', over: `<path d="M8 204C-2 110 40-8 120-8s122 118 112 212q-14-14-28 0t-28 0-28 0-28 0-28 0-28 0-28 0-28 0Z" fill="#ff8fb8"/><path d="M60 24q-24 80-24 170M120-8v200M180 24q24 80 24 170M28 80q92-24 184 0M14 140q106-24 212 0" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="7"/><g class="blink"><circle cx="92" cy="106" r="20" fill="#fff"/><circle cx="148" cy="106" r="20" fill="#fff"/><circle cx="94" cy="108" r="9"/><circle cx="150" cy="108" r="9"/></g>` },
   win: { e: 'happy', m: 'talk', arms: arm('M222 122q28-14 24-58') + arm('M18 122q-28-14-24-58'), extra: '<g transform="translate(0 30)"><path d="M84 20 76-26l24 18 20-30 20 30 24-18-8 46Z" fill="#ffd23f"/><path d="M84 20h72v10H84z" fill="#f2a900"/></g>', cut: 2 },
 };
+const HEART = '<path d="M206 8q-26-17-22-31 7-14 22-1 15-13 22 1 4 14-22 31Z" fill="#f0357f"/>';
+const LITTLE = `<g transform="translate(150 122) scale(.44)"><path d="M22 96h196c0 58-32 96-76 99H98c-44-3-76-41-76-99Z" fill="#7cc4ff" stroke="#c4145c" stroke-width="16"/><rect x="12" y="78" width="216" height="27" rx="13" fill="#b5deff"/><g fill="${INK}"><circle cx="92" cy="132" r="11"/><circle cx="148" cy="132" r="11"/><path d="M102 150q18 20 36 0" class="ln" style="stroke-width:10"/></g></g>`;
+// One prop each, so the crowds can be told apart at a glance.
+Object.assign(MOODS, {
+  friends: { ...MOODS.hello, extra: `<path d="M66 116h50v10q-3 20-24 20t-24-20zM124 116h50l-2 10q-3 20-24 20t-24-20zM112 116h16v8h-16z" fill="${INK}"/><path d="m80 122-5 11M138 122l-5 11" stroke="#fff" stroke-width="5" stroke-linecap="round"/>` },
+  family: { e: 'happy', m: 'smile', extra: LITTLE },
+  work: { e: 'open', m: 'smile', extra: `<g fill="none" stroke="${INK}" stroke-width="5"><circle cx="92" cy="130" r="18"/><circle cx="148" cy="130" r="18"/><path d="M110 128q10-6 20 0"/></g><path d="M108 168h24l-5 12 9 22-16 13-16-13 9-22z" fill="#ffb000"/><path d="M113 180h14" stroke="${INK}" stroke-width="4"/>` },
+  newyear: { e: 'happy', m: 'talk', arms: MOODS.win.arms, extra: '<path d="M82 66 120-34l38 100q-38 14-76 0Z" fill="#f0357f"/><path d="m108-2 24 0 9 24-42 0zM91 43h58l6 16q-35 10-70 0z" fill="#ffd23f"/><circle cx="120" cy="-34" r="13" fill="#7cc4ff"/>', cut: 2 },
+  wedding: { e: 'happy', m: 'smile', extra: bubble(HEART) + `<path d="m120 178-26-13v26zM120 178l26-13v26z" fill="${INK}" stroke="${INK}" stroke-width="5" stroke-linejoin="round"/><circle cx="120" cy="178" r="6" fill="#ff8fb8"/>`, cut: 1 },
+  kids: { ...MOODS.mime, m: 'smile', extra: '<path d="M70 66q2-54 50-54t50 54Z" fill="#0a4fd6"/><path d="M100 66q-4-40 20-54 24 14 20 54Z" fill="#fff"/><path d="M120 12V-4" stroke="#14213d" stroke-width="6"/><path d="M120-6q-20-18-44-8 10 18 44 8ZM120-6q20-18 44-8-10 18-44 8Z" fill="#f0357f"/><rect x="58" y="58" width="124" height="13" rx="6.5" fill="#c4145c"/>', cut: 2 },
+});
 export const ROUND_MOODS = { describe: 'talk', word: 'one', act: 'mime', blanket: 'blanket', sounds: 'sounds', freeze: 'freeze' };
 /** n = cards in the bowl; the pile grows with it. */
 export function bowl(n, mood = 'calm', cls = '') {

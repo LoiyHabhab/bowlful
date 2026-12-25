@@ -35,10 +35,9 @@ export function groups() {
   show('home', 'groups', back('Home', 'home'), h('h1', {}, 'Your groups'), S.crews.length ? h('ul', { class: 'list panel' }, S.crews.map(c => h('li', {}, h('span', {}, c.name, h('small', {}, ' ' + plural(c.games, 'game'))),
     h('button', { type: 'button', class: 'mini', 'aria-label': 'Delete ' + c.name, onclick: () => { if (confirm(`Delete ${c.name} and its saved cards?`)) go('groups', { crews: S.crews.filter(x => x.id !== c.id), crewId: S.crewId === c.id ? null : S.crewId }); } }, 'Delete')))) : h('p', { class: 'lead' }, 'Save a group at the end of a game and it shows up here.'));
 }
-const OCC_MOOD = { friends: 'hello', family: 'happy', work: 'one', newyear: 'win', wedding: 'talk', kids: 'mime' };
 export function who() {
   show('home', 'who', back('Home', 'home'), h('h1', {}, 'Who’s in the room?'), h('p', { class: 'lead' }, 'So the card ideas fit your crowd.'),
-    h('div', { class: 'tiles' }, OCCASIONS.map((o, i) => h('button', { type: 'button', class: 'tile k' + i, onclick: () => go('fill', { occasion: o.id, decks: decksFor(o.id) }) }, bowl(8, OCC_MOOD[o.id]), h('b', {}, o.name)))));
+    h('div', { class: 'tiles' }, OCCASIONS.map((o, i) => h('button', { type: 'button', class: 'tile k' + i, onclick: () => go('fill', { occasion: o.id, decks: decksFor(o.id) }) }, bowl(8, o.id), h('b', {}, o.name)))));
 }
 export function fill() {
   const has = t => S.cards.some(c => same(c.text, t)), unused = S.saved.filter(t => !has(t)), n = bowlCount(), need = Math.max(0, R.MIN_CARDS - n);

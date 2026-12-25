@@ -10,8 +10,10 @@ const scores = g => R.isCoop(g) ? h('p', { class: 'count' }, g.turns ? `${plural
   : h('div', { class: 'scores' }, g.teams.map((t, i) => h('div', { class: 'score' + (i === g.team ? ' on' : '') }, badge(i), h('span', {}, t.name), h('b', {}, String(R.total(t))))));
 const quit = () => h('button', { type: 'button', class: 'back', onclick: () => go('home') }, icon('back'), 'Home');
 const pips = g => h('p', { class: 'pips' }, g.rounds.map((_, i) => h('i', { class: i < g.round ? 'done' : i === g.round ? 'now' : '' })), h('span', { class: 'eyebrow' }, `Round ${g.round + 1} of ${g.rounds.length}`));
-let clock = null;
+let clock = null, pen;
 onSync(() => { clock = null; }); // another tab moved the game on, so this tab's clock is stale
+/** Width of the longest word in ems. It sets the card's text size, so a word never breaks in two. */
+const widest = t => { pen ??= document.createElement('canvas').getContext('2d'); pen.font = '800 100px ' + getComputedStyle(document.body).fontFamily; return Math.max(1, ...(t.match(/[^\s\u2e80-\ud7ff]+/g) ?? []).map(w => pen.measureText(w).width / 100)); };
 /** A mis-tap on the review screen can be taken back until the next turn starts. */
 const fixLast = () => S.lastReview && link('Fix the last turn', () => { const g = S.lastReview; S.lastReview = null; setGame(g); }, 'undo');
 
@@ -47,7 +49,7 @@ function turn(g, th) {
   const paint = () => {
     const G = S.game; if (G.phase !== 'turn') return; const t = R.cardOf(G, G.turn.current).text;
     if (card.textContent !== t) { card.textContent = t; if (!calm()) card.animate([{ transform: 'translateY(50px) scale(.9) rotate(3deg)', opacity: 0 }, { transform: 'rotate(-2deg)', opacity: 1 }], { duration: 180, easing: 'ease-out' }); }
-    card.classList.toggle('long', t.length > 24);
+    card.classList.toggle('long', t.length > 24); card.style.setProperty('--w', widest(t));
     n.replaceChildren(icon('check'), h('b', {}, String(G.turn.got.length)), h('span', { class: 'sr' }, ' guessed')); un.style.visibility = G.turn.history.length ? 'visible' : 'hidden';
   };
   // A short curtain so a late tap on Got it cannot land on the review screen's button.
@@ -55,7 +57,7 @@ function turn(g, th) {
     const left = Math.max(0, clock?.left ?? 0); clock = null; S.clock = null; sleep(); G = { ...G, leftMs: left };
     if (!why) return setGame(G);
     S.game = G; save(); clearInterval(timer); veil.hidden = true;
-    document.body.append(h('div', { class: 'curtain', role: 'alert' }, bowl(why === 'time' ? 6 : 0, why === 'time' ? 'hungry' : 'win'), h('b', {}, why === 'time' ? 'Time’s up!' : 'Bowl’s empty!')));
+    document.body.append(h('div', { class: 'curtain', role: 'alert' }, bowl(why === 'time' ? 6 : 0, why === 'time' ? 'hungry' : 'win', 'xl drop'), h('b', {}, why === 'time' ? 'Time’s up!' : 'Bowl’s empty!')));
     curtain = setTimeout(() => { document.querySelector('.curtain')?.remove(); redraw(); }, 1100);
   };
   let curtain;

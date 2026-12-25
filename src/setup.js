@@ -4,7 +4,7 @@ import { DECKS, OCCASIONS } from './decks.js';
 import { bowl, icon, badge, ROUND_MOODS } from './art.js';
 import { h, btn, link, pick, show, toast, qr, share, hosted, base, plural, onLeave } from './ui.js';
 import { S, save, go, redraw, log, newId, bowlCount, addPerson, seatPeople, acceptGuest, startGame, quickGame, crew, leader, same, decksFor, freshGame } from './state.js';
-import { cardForm, occasion } from './guest.js';
+import { cardForm, occasion, draft } from './guest.js';
 import { arm, play, setMuted } from './sound.js';
 
 const back = (label, screen) => h('button', { type: 'button', class: 'back', onclick: () => go(screen) }, icon('back'), label);
@@ -17,7 +17,7 @@ export function home() {
     h('header', { class: 'hero' }, bowl(28, 'hello', 'xl'), h('h1', {}, 'Bowlful'), h('p', { class: 'lead' }, 'The party game about the people in the room.')),
     h('div', { class: 'stack' }, live && btn('Resume game', () => go('game'), '', 'play'), S.game?.phase === 'over' && btn('Back to the last results', () => go('game'), 'quiet', 'star'),
       filling && btn(`Keep filling the bowl (${plural(S.cards.length, 'card')})`, () => go('fill'), '', 'bowl'),
-      btn(live || filling ? 'Start a new game' : 'Start a game', () => { if (!sure()) return; arm(); log('setup'); S.crewId = null; go('who', { ...freshGame(), people: [], coop: false }); }, live || filling ? 'quiet' : ''),
+      btn(live || filling ? 'Start a new game' : 'Start a game', () => { if (!sure()) return; arm(); log('setup'); S.crewId = null; go('who', { ...freshGame(), people: [] }); }, live || filling ? 'quiet' : ''),
       btn('Quick game, no writing', () => { if (!sure()) return; arm(); log('setup'); go('split'); }, 'quiet', 'bolt')),
     S.crews.length > 0 && h('section', { class: 'crews' }, h('h2', {}, 'Your groups'), S.crews.map(c => { const top = leader(c); return h('button', { type: 'button', class: 'crew', onclick: () => {
       if (!sure()) return; arm(); log('setup'); S.crewId = c.id; go('fill', { ...freshGame(), occasion: c.occasion, decks: decksFor(c.occasion), people: [...c.people] }); } },
@@ -56,11 +56,12 @@ export function fill() {
       unused.length > 0 && btn(`Add ${plural(Math.min(unused.length, 30), 'old card')} from last time`, () => { const r = R.addCards(S.cards, R.deal(unused, 1)[0].slice(0, 30), 'Last time'); go('fill', { cards: r.cards }); }, 'quiet', 'again')),
     S.cards.length > 0 && h('details', { class: 'panel', id: 'peek', open: S.peekOpen, ontoggle: e => { S.peekOpen = e.target.open; } }, h('summary', {}, 'Check or remove cards (spoilers)'), h('ul', { class: 'list' }, S.cards.map(c => h('li', {}, h('span', {}, c.text, c.by && h('small', {}, ' ' + c.by)),
       h('button', { type: 'button', class: 'mini', 'aria-label': 'Remove ' + c.text, onclick: () => go('fill', { cards: S.cards.filter(x => x.id !== c.id) }) }, 'Remove'))))),
-    h('div', { class: 'foot' }, h('button', { type: 'button', class: 'btn' + (n >= 16 ? '' : ' quiet'), disabled: need > 0, onclick: () => { S.peekOpen = false; if (S.occasion === 'kids' && S.people.length && S.people.length < 4) S.coop = true; go('teams'); } }, need ? `Add ${need} more to play` : S.people.length && S.people.length < 4 ? 'Choose how to play' : 'Make teams')));
+    h('div', { class: 'foot' }, h('button', { type: 'button', class: 'btn' + (n >= 16 ? '' : ' quiet'), disabled: need > 0, onclick: () => { S.peekOpen = false; if (S.occasion === 'kids' && !S.kidsAsked && (S.kidsAsked = true) && S.people.length && S.people.length < 4) S.coop = true; go('teams'); } }, need ? `Add ${need} more to play` : S.people.length && S.people.length < 4 ? 'Choose how to play' : 'Make teams')));
 }
 export function pass() {
-  show('home', 'pass', back('Bowl', 'fill'), cardForm({ id: 'pass', occ: occasion(S.occasion), few: S.oneEach, tonight: S.oneEach || S.log.some(x => x.e === 'finish' && Date.now() - x.t < 6 * 36e5), title: S.oneEach ? 'One new card each' : 'Write your cards', submit: S.oneEach ? 'Drop it in the bowl' : 'Drop them in the bowl', done(name, texts) {
-    const twin = name && S.cards.some(c => c.by && same(c.by, name)); arm(); const r = R.addCards(S.cards, texts, name || 'Guest'), dup = texts.length - r.added; log('pass', r.added); S.cards = r.cards; if (name) addPerson(name); save(); play('drop');
+  const id = 'pass' + S.gameId;
+  show('home', 'pass', h('button', { type: 'button', class: 'back', onclick: () => { draft.set(id); go('fill'); } }, icon('back'), 'Bowl'), cardForm({ id, occ: occasion(S.occasion), few: S.oneEach, tonight: S.oneEach || S.log.some(x => x.e === 'finish' && Date.now() - x.t < 6 * 36e5), title: S.oneEach ? 'One new card each' : 'Write your cards', submit: S.oneEach ? 'Drop it in the bowl' : 'Drop them in the bowl', done(name, texts) {
+    const twin = name && !S.oneEach && S.cards.some(c => c.by && same(c.by, name)); arm(); const r = R.addCards(S.cards, texts, name || 'Guest'), dup = texts.length - r.added; log('pass', r.added); S.cards = r.cards; if (name) addPerson(name); save(); play('drop');
     show('home', 'dropped', h('div', { class: 'middle' }, bowl(bowlCount(), 'happy', 'drop xl'), h('h1', {}, 'In the bowl!'), h('p', { class: 'lead' }, dup ? `${plural(r.added, 'card')} added. ${plural(dup, 'card')} already in there. Great minds.` : `${plural(r.added, 'card')} added. ${plural(bowlCount(), 'card')} in total.`), twin && h('p', { class: 'hint' }, `Two people called ${name}? Add the second one as “${name} 2” on the teams screen.`)),
       h('div', { class: 'foot' }, btn('Pass to the next person', () => go('pass'), '', 'phone'), btn('Everyone is done', () => go('fill'), 'quiet')));
   } }));

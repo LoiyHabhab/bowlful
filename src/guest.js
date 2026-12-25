@@ -6,7 +6,7 @@ import { h, btn, link, show, qr, share, base, plural } from './ui.js';
 
 export const occasion = id => OCCASIONS.find(o => o.id === id) ?? OCCASIONS[0];
 // Half-written cards survive a reload, but not a closed tab.
-const draft = { get(id) { try { return JSON.parse(sessionStorage.getItem('draft.' + id)); } catch { return null; } }, set(id, v) { try { v ? sessionStorage.setItem('draft.' + id, JSON.stringify(v)) : sessionStorage.removeItem('draft.' + id); } catch { /* fine */ } } };
+export const draft = { get(id) { try { return JSON.parse(sessionStorage.getItem('draft.' + id)); } catch { return null; } }, set(id, v) { try { v ? sessionStorage.setItem('draft.' + id, JSON.stringify(v)) : sessionStorage.removeItem('draft.' + id); } catch { /* fine */ } } };
 export function cardForm({ id, title, submit, done, occ, tonight, few }) {
   const old = draft.get(id), deck = R.deal(occ.prompts, 1)[0]; let at = 0;
   const nextIdea = () => deck[at++ % deck.length];
@@ -23,6 +23,7 @@ export function cardForm({ id, title, submit, done, occ, tonight, few }) {
   if (old?.rows) old.rows.forEach(([a, b]) => row(a, b));
   else { if (tonight) row('Something that happened tonight'); while (rows.children.length < (few ? 1 : 4)) row(nextIdea()); }
   const more = link('Add another card', () => { row(nextIdea()); keep(); inputs().at(-1).focus(); more.hidden = rows.children.length >= R.MAX_PER_GUEST; }, 'plus');
+  more.hidden = rows.children.length >= R.MAX_PER_GUEST;
   const f = h('form', { onsubmit: e => {
     e.preventDefault(); const texts = inputs().map(i => R.clean(i.value)).filter(Boolean);
     if (!texts.length) { err.textContent = 'Write at least one card.'; inputs()[0].focus(); return; }

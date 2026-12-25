@@ -16,7 +16,7 @@ const facts = g => {
 const headline = g => { const r = R.results(g); return R.isCoop(g) ? `Done in ${plural(g.turns, 'turn')}` : r.winners.length > 1 ? 'It’s a tie' : `${r.winners[0].name} wins`; };
 export function over(g) {
   const r = R.results(g), coop = R.isCoop(g), most = Math.max(1, R.total(r.ranked[0])), left = R.BONUS.filter(b => !g.rounds.includes(b));
-  const again = same => { arm(); log('again', same ? 'same' : 'new'); same ? startGame(g.cards) : go('fill', freshGame()); };
+  const again = same => { arm(); log('again', same ? 'same' : 'new'); same ? startGame(g.cards) : go('fill', { ...freshGame(), coop: S.coop }); };
   const save1 = h('form', { class: 'adder', onsubmit: e => { e.preventDefault(); const n = R.clean(nm.value, 24); if (!n) return nm.focus(); if (S.crews.length >= MAX_CREWS) return toast('That’s the limit. Delete an old group first.'); saveCrew(n, g); toast(n + ' saved'); go('game'); } });
   const nm = h('input', { id: 'crew', maxLength: 24, autocomplete: 'off', placeholder: 'Name this group', 'aria-label': 'Name this group' }); save1.append(nm, h('button', { type: 'submit', class: 'btn small quiet' }, 'Save'));
   show('home', 'over', h('div', { class: 'finale' }, confetti(), bowl(12, 'win', 'xl enter')), h('div', { class: 'mid' }, h('p', { class: 'eyebrow' }, coop ? 'You emptied the bowl' : 'Final score'), h('h1', { class: 'big' }, headline(g)),

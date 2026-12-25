@@ -1,7 +1,7 @@
 import * as R from './rules.js';
 import { bowl, icon, badge, ROUND_MOODS } from './art.js';
-import { h, btn, link, show, plural, calm, onLeave, wake, sleep } from './ui.js';
-import { S, save, go, redraw, setGame, finishGame } from './state.js';
+import { $app, h, btn, link, show, plural, calm, onLeave, wake, sleep } from './ui.js';
+import { S, save, go, redraw, setGame, finishGame, onSync } from './state.js';
 import { arm, play as sound } from './sound.js';
 import { over } from './end.js';
 
@@ -11,6 +11,7 @@ const scores = g => R.isCoop(g) ? h('p', { class: 'count' }, g.turns ? `${plural
 const quit = () => h('button', { type: 'button', class: 'back', onclick: () => go('home') }, icon('back'), 'Home');
 const pips = g => h('p', { class: 'pips' }, g.rounds.map((_, i) => h('i', { class: i < g.round ? 'done' : i === g.round ? 'now' : '' })), h('span', { class: 'eyebrow' }, `Round ${g.round + 1} of ${g.rounds.length}`));
 let clock = null;
+onSync(() => { clock = null; }); // another tab moved the game on, so this tab's clock is stale
 /** A mis-tap on the review screen can be taken back until the next turn starts. */
 const fixLast = () => S.lastReview && link('Fix the last turn', () => { const g = S.lastReview; S.lastReview = null; setGame(g); }, 'undo');
 
@@ -21,15 +22,15 @@ export function game() {
 const BANTER = ['', 'Same cards as before. Remember what people said.', 'Same cards again, and no words this time.', 'One last time with the same cards.'];
 function intro(g, th) {
   const r = R.roundOf(g), hard = g.round > 0 && R.toughest(g);
-  show(th, 'intro', quit(), g.round > 0 && scores(g), h('div', { class: 'middle' }, bowl(16, ROUND_MOODS[g.rounds[g.round]], 'xl enter'), pips(g), h('h1', { class: 'big' }, r.name), h('p', { class: 'lead rule' }, r.rule), g.round > 0 && h('p', { class: 'lead' }, hard ? 'Same cards as before.' : BANTER[Math.min(g.round, 3)], !R.isCoop(g) && ` ${g.teams[g.team].name} starts.`), hard && h('p', { class: 'tough' }, h('small', {}, `Toughest so far, at ${hard.secs} seconds`), h('b', {}, hard.card.text), null)),
-    h('div', { class: 'foot' }, fixLast(), btn('Start round', () => { arm(); setGame(R.begin(g)); }, '', 'play')));
+  show(th, 'intro', h('div', { class: 'row' }, quit(), fixLast()), g.round > 0 && scores(g), h('div', { class: 'middle' }, bowl(16, ROUND_MOODS[g.rounds[g.round]], 'xl enter'), pips(g), h('h1', { class: 'big' }, r.name), h('p', { class: 'lead rule' }, r.rule), g.round > 0 && h('p', { class: 'lead' }, hard ? 'Same cards as before.' : BANTER[Math.min(g.round, 3)], !R.isCoop(g) && ` ${g.teams[g.team].name} starts.`), hard && h('p', { class: 'tough' }, h('small', {}, `Toughest so far, at ${hard.secs} seconds`), h('b', {}, hard.card.text), null)),
+    h('div', { class: 'foot' }, btn('Start round', () => { arm(); setGame(R.begin(g)); }, '', 'play')));
   sound('round');
 }
 function ready(g, th) {
   const r = R.roundOf(g), who = R.giver(g), team = g.teams[g.team].name, coop = R.isCoop(g), carry = g.secs ? g.teams[g.team].carry : 0;
-  show(th, 'ready', quit(), scores(g), h('div', { class: 'middle' }, bowl(g.bowl.length, ROUND_MOODS[g.rounds[g.round]]), h('p', { class: 'eyebrow' }, 'Hand the phone to'), h('h1', { class: 'big' }, who ?? (coop ? 'The next player' : team)),
+  show(th, 'ready', h('div', { class: 'row' }, quit(), fixLast()), scores(g), h('div', { class: 'middle' }, bowl(g.bowl.length, ROUND_MOODS[g.rounds[g.round]]), h('p', { class: 'eyebrow' }, 'Hand the phone to'), h('h1', { class: 'big' }, who ?? (coop ? 'The next player' : team)),
     h('p', { class: 'lead' }, who ? (coop ? 'Everyone else guesses.' : `Guessing: ${team}`) : g.teams[g.team].turns ? 'Someone new gives the clues.' : 'Choose who gives clues first.'), g.bowl.length < g.cards.length && h('p', { class: 'panel remind' }, h('b', {}, r.name), h('span', {}, r.rule)), h('p', { class: 'count' }, `${plural(g.bowl.length, 'card')} left in the bowl`, carry >= 1000 && `, and ${plural(Math.round(carry / 1000), 'bonus second')} saved`)),
-    h('div', { class: 'foot' }, fixLast(), btn(g.secs ? `Start the clock` : 'Start the turn', () => { arm(); wake(); sound('go'); clock = { left: g.secs * 1000 + carry, shown: 0 }; S.clock = null; S.lastReview = null; setGame(R.startTurn(g)); }, '', 'play')));
+    h('div', { class: 'foot' }, btn(g.secs ? `Start the clock` : 'Start the turn', () => { arm(); wake(); sound('go'); clock = { left: g.secs * 1000 + carry, shown: 0 }; S.clock = null; S.lastReview = null; setGame(R.startTurn(g)); }, '', 'play')));
 }
 function turn(g, th) {
   clock ??= S.clock ? { ...S.clock } : { left: g.secs * 1000, shown: 0 };
@@ -59,7 +60,7 @@ function turn(g, th) {
   };
   let curtain;
   const press = kind => () => {
-    const now = performance.now(); if (paused || now - busy < 250) return; busy = now; tick(); if (S.game.phase !== 'turn') return;
+    const now = performance.now(); if (paused || now - busy < 250) return; busy = now; tick(); if (paused || S.game.phase !== 'turn') return;
     const streak = S.game.turn.got.length, was = S.game.turn.current; S.game = R.answer(S.game, kind, Math.round(clock.shown)); clock.shown = 0; sound(kind, streak); navigator.vibrate?.(kind === 'got' ? 30 : 12);
     if (S.game.phase === 'review') { sound('round'); return finish(S.game, 'empty'); }
     save(); if (S.game.turn.current !== was) toss(kind); paint();
@@ -72,7 +73,7 @@ function turn(g, th) {
     if (clock.left <= 0) { sound('up'); navigator.vibrate?.([200, 80, 200]); finish(R.endTurn(S.game, clock.shown), 'time'); }
   }
   const behind = on => { for (const el of veil.parentNode?.children ?? []) if (el !== veil) el.inert = on; };
-  const resume = () => { veil.hidden = true; behind(false); last = performance.now(); paused = false; arm(); wake(); };
+  const resume = () => { veil.hidden = true; behind(false); $app.querySelector('.yes')?.focus({ preventScroll: true }); last = performance.now(); paused = false; arm(); wake(); };
   const veil = h('div', { class: 'veil', hidden: true, role: 'dialog', 'aria-label': 'Paused' }, bowl(12, 'hungry'), h('b', {}, 'Paused'), h('p', { class: 'lead' }, 'The card is hidden and the clock has stopped.'), btn('Carry on', resume, '', 'play'), btn('End this turn now', () => finish(R.endTurn(S.game, clock.shown)), 'quiet'), link('Leave to the home screen', () => go('home')));
   const pause = () => { if (paused) return; tick(); if (!clock || paused) return; hold(); S.clock = { ...clock }; save(); };
   const hold = () => { paused = true; veil.hidden = false; behind(true); veil.querySelector('.btn').focus(); };

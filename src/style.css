@@ -72,7 +72,7 @@ details .row{margin:6px 0 12px}details .btn{margin-top:12px}summary b{margin-lef
 .long{--max:min(11vw,48px)}
 .veil{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:12px;padding:24px}.veil .btn{max-width:340px}
 .curtain{position:fixed;inset:0;z-index:6;background:var(--act);color:var(--actink);display:grid;place-content:center;justify-items:center;gap:20px;text-align:center}.curtain b{max-width:min-content;font:400 min(5.5rem,20vw)/1 "Bowlby One",system-ui,sans-serif;animation:enter .3s}
-.hurry #app{animation:hurry 1s infinite}@keyframes hurry{50%{background:#ffffff26}}[data-view=turn] #app{max-width:none;padding-left:max(20px,calc(50vw - 220px));padding-right:max(20px,calc(50vw - 220px))}
+.hurry #app{animation:hurry 1s infinite}@keyframes hurry{50%{background:#ffffff1c}}[data-view=turn] #app{max-width:none;padding-left:max(20px,calc(50vw - 220px));padding-right:max(20px,calc(50vw - 220px))}
 .bonus{display:grid;gap:4px}.bonus .trio{margin-top:10px}.trio button{border:0;border-radius:12px;padding:12px 4px 10px;font-size:.9375rem;line-height:1.2}
 video.hit{animation:hit .5s}@keyframes hit{0%{outline:14px solid #2ed3b7}100%{outline:0 solid #2ed3b700}}
 [data-view=fill] .foot,[data-view=teams] .foot,[data-view=intro] .foot,[data-view=split] .foot,[data-view=ready] .foot,[data-view=review] .foot{position:sticky;bottom:0;margin:auto -20px 0;padding:12px 20px max(12px,env(safe-area-inset-bottom));background:var(--bg);box-shadow:0 -10px 14px -8px var(--bg);z-index:2}
@@ -102,3 +102,9 @@ body.fresh:not([data-view=turn]) :is(.btn,.tile,.checks button,.trio button){poi
 @media(orientation:landscape) and (max-height:480px){:is([data-view=intro],[data-view=ready],[data-view=split],[data-view=review]) .foot{position:static;box-shadow:none}}
 .score span{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;line-height:1.15}
 @media(max-width:340px){.btn{padding-left:12px;padding-right:12px;font-size:1.0625rem}}
+html{touch-action:manipulation;overscroll-behavior-y:none}.deck,.top,.btn,.tile,.checks button{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.toast{top:max(16px,env(safe-area-inset-top));bottom:auto}
+.time{font-size:min(3.375rem,15vw)}.top .back,.tallying{font-size:min(1.125rem,5.5vw)}.two .btn{font-size:min(1.4375rem,7vw)}
+.person button,.mini{min-width:44px}.person button+button{padding:6px}
+@media(max-height:720px){.middle:has(.tough)>.art{display:none!important}}
+.hint b{color:var(--ink)}

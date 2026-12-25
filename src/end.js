@@ -53,6 +53,6 @@ async function shareRecap(g) {
   c.toBlob(async blob => {
     const file = new File([blob], 'bowlful-recap.png', { type: 'image/png' });
     try { if (navigator.canShare?.({ files: [file] })) return await navigator.share({ files: [file] }); } catch (e) { if (e.name === 'AbortError') return; }
-    const a = h('a', { href: URL.createObjectURL(blob), download: file.name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    const a = h('a', { href: URL.createObjectURL(blob), download: file.name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
   });
 }

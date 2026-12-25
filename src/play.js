@@ -1,6 +1,6 @@
 import * as R from './rules.js';
 import { bowl, icon, badge, ROUND_MOODS } from './art.js';
-import { $app, h, btn, link, show, plural, calm, onLeave, wake, sleep } from './ui.js';
+import { $app, h, btn, link, show, plural, calm, onLeave, wake, sleep, ios } from './ui.js';
 import { S, save, go, redraw, setGame, finishGame, onSync } from './state.js';
 import { arm, play as sound } from './sound.js';
 import { over } from './end.js';
@@ -24,7 +24,7 @@ export function game() {
 const BANTER = ['', 'Same cards as before. Remember what people said.', 'Same cards again, and no words this time.', 'One last time with the same cards.'];
 function intro(g, th) {
   const r = R.roundOf(g), hard = g.round > 0 && R.toughest(g);
-  show(th, 'intro', h('div', { class: 'row' }, quit(), fixLast()), g.round > 0 && scores(g), h('div', { class: 'middle' }, bowl(16, ROUND_MOODS[g.rounds[g.round]], 'xl enter'), pips(g), h('h1', { class: 'big' }, r.name), h('p', { class: 'lead rule' }, r.rule), g.round > 0 && h('p', { class: 'lead' }, hard ? 'Same cards as before.' : BANTER[Math.min(g.round, 3)], !R.isCoop(g) && ` ${g.teams[g.team].name} starts.`), hard && h('p', { class: 'tough' }, h('small', {}, `Toughest so far, at ${hard.secs} seconds`), h('b', {}, hard.card.text), null)),
+  show(th, 'intro', h('div', { class: 'row' }, quit(), fixLast()), g.round > 0 && scores(g), h('div', { class: 'middle' }, bowl(16, ROUND_MOODS[g.rounds[g.round]], 'xl enter'), pips(g), h('h1', { class: 'big' }, r.name), h('p', { class: 'lead rule' }, r.rule), ios && !g.turns && g.secs > 0 && !S.muted && h('p', { class: 'hint' }, 'Turn off silent mode to hear the buzzer.'), g.round > 0 && h('p', { class: 'lead' }, hard ? 'Same cards as before.' : BANTER[Math.min(g.round, 3)], !R.isCoop(g) && ` ${g.teams[g.team].name} starts.`), hard && h('p', { class: 'tough' }, h('small', {}, `Toughest so far, at ${hard.secs} seconds`), h('b', {}, hard.card.text), null)),
     h('div', { class: 'foot' }, btn('Start round', () => { arm(); setGame(R.begin(g)); }, '', 'play')));
   sound('round');
 }
@@ -88,7 +88,7 @@ function turn(g, th) {
   if (timed) { time.textContent = Math.ceil(clock.left / 1000); drain(); } paint();
   if (S.clock) hold();
   const timer = setInterval(tick, 100);
-  onLeave(() => { clearInterval(timer); clearTimeout(curtain); document.querySelector('.curtain')?.remove(); document.body.classList.remove('hurry'); document.removeEventListener('visibilitychange', vis); document.removeEventListener('keydown', keys); });
+  onLeave(() => { sleep(); clearInterval(timer); clearTimeout(curtain); document.querySelector('.curtain')?.remove(); document.body.classList.remove('hurry'); document.removeEventListener('visibilitychange', vis); document.removeEventListener('keydown', keys); });
 }
 const cheer = n => n === 0 ? 'The bowl wins that one' : n < 3 ? 'Not bad' : n < 6 ? 'Nice work' : n < 9 ? 'On fire' : 'Unreal';
 function review(g, th) {

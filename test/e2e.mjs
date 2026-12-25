@@ -82,6 +82,13 @@ const journeys = {
     await tap(a, /^Home$/); await tap(a, 'Quick game'); await tap(a, 'We’re ready'); assert.equal(await st('s => s.coop'), false); assert.deepEqual(await st('s => s.loose'), ['one', 'two', 'three'], 'quick games keep old cards');
     await tap(a, 'Start round'); await tap(a, 'Start the clock'); await a.waitForTimeout(2300); const two = await c.newPage(); two.setDefaultTimeout(6000); await two.goto(url); await tap(two, 'End this turn now'); await tap(two, 'Next turn'); await tap(two, 'Start the clock'); await two.waitForTimeout(1200); await two.close(); await a.bringToFront(); await a.waitForTimeout(200); assert.ok(+await a.locator('.time').textContent() >= 58, 'clock follows the other tab');
   },
+  async phoneHabits() {
+    const p = await phone(); await p.goto(url); await see(p, 'Playing on an iPhone?'); await tap(p, 'Start a game'); await tap(p, 'Friends'); await tap(p, 'Join from other'); await p.goBack(); await see(p, 'Fill the bowl');
+    await tap(p, 'Join from other'); await p.locator('details summary').click(); await p.locator('#paste').fill(url + '#c=' + Buffer.from(['zzzzzz', 'Lin', ...'abcdef'].join('\n')).toString('base64url')); await tap(p, /^Add$/); await p.locator('.count', { hasText: 'Lin: 6 cards added' }).waitFor(); await tap(p, 'Everyone is in');
+    await tap(p, 'Choose how'); await p.goBack(); await see(p, 'Fill the bowl'); await tap(p, 'Choose how'); await tap(p, /Play with/); await see(p, 'Turn off silent mode'); await p.goBack(); await tap(p, 'Resume game'); await see(p, 'Describe it'); await tap(p, /^Home$/);
+    await tap(p, 'Sound'); assert.equal(await p.evaluate(() => document.activeElement.id), 'snd', 'focus stays put');
+    const big = await phone({ viewport: { width: 390, height: 664 } }); await big.goto(url); await big.addStyleTag({ content: 'html{font-size:200%}' }); await tap(big, 'Quick game'); await tap(big, 'We’re ready'); await tap(big, 'Start round'); await tap(big, 'Start the clock'); await shot(big, '60-text-200'); const y = await big.locator('.yes').boundingBox(); assert.ok(y.y + y.height <= 666, 'Got it visible at 200% text');
+  },
   async offline() {
     const own = createServer(srv.listeners('request')[0]).listen(0), u = `http://localhost:${own.address().port}/`, p = await phone(); await p.goto(u);
     await p.evaluate(() => Promise.race([navigator.serviceWorker.ready, new Promise((_, no) => setTimeout(() => no(new Error('no service worker')), 5000))])); own.closeAllConnections(); own.close(); await p.waitForTimeout(200);

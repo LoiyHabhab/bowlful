@@ -16,6 +16,8 @@ This is a web test version, made to find out whether real groups enjoy it before
 - After the first visit it also works with no signal, and can be added to the home screen.
 - "Test notes" on the home screen counts games and replays on that phone only.
 
+Testing with real people? See [PLAYTEST.md](PLAYTEST.md).
+
 ## Run it
 ```bash
 npm install

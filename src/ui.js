@@ -4,6 +4,9 @@ import { icon } from './art.js';
 export const $app = document.getElementById('app');
 export const hosted = /^https?:$/.test(location.protocol);
 export const base = location.href.split('#')[0];
+/** iPhones and iPads: no vibration, Web Audio obeys the silent switch, and Safari clears storage after a week unused. */
+export const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+export const installed = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
 export const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
@@ -27,11 +30,12 @@ let lastView = '', arriving;
 /** view: a name for the screen. Redrawing the same view keeps scroll and focus where they were. */
 export function show(theme, view, ...kids) {
   cleanup?.(); cleanup = null;
-  const same = view && view === lastView, y = scrollY, id = same && document.activeElement?.id; lastView = view;
+  const same = view && view === lastView, y = scrollY, id = same && document.activeElement?.id, had = $app.contains(document.activeElement); lastView = view;
   document.body.dataset.theme = theme; document.body.dataset.view = view || '';
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', getComputedStyle(document.body).getPropertyValue('--bg').trim());
   $app.classList.toggle('still', !!same);
   $app.replaceChildren(...kids.flat(9).filter(Boolean));
-  if (same) { scrollTo(0, y); if (id) document.getElementById(id)?.focus({ preventScroll: true }); return; }
+  if (same) { scrollTo(0, y); if (same && had) { const el = id && document.getElementById(id), to = el ?? $app.querySelector('h1'); if (to) { if (!el) to.tabIndex = -1; to.focus({ preventScroll: true }); } } return; }
   // A double tap must not press the main button of the screen that just arrived.
   document.body.classList.add('fresh'); clearTimeout(arriving); arriving = setTimeout(() => document.body.classList.remove('fresh'), 400);
   scrollTo(0, 0); const head = $app.querySelector('h1'); if (head) { head.tabIndex = -1; head.focus({ preventScroll: true }); }

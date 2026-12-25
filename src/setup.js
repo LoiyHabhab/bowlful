@@ -2,7 +2,7 @@ import * as R from './rules.js';
 import jsQR from 'jsqr';
 import { DECKS, OCCASIONS } from './decks.js';
 import { bowl, icon, badge, ROUND_MOODS } from './art.js';
-import { h, btn, link, pick, show, toast, qr, share, hosted, base, plural, onLeave } from './ui.js';
+import { h, btn, link, pick, show, toast, qr, share, hosted, base, plural, onLeave, ios, installed } from './ui.js';
 import { S, save, go, redraw, log, newId, bowlCount, addPerson, seatPeople, acceptGuest, startGame, quickGame, crew, leader, same, decksFor, freshGame } from './state.js';
 import { cardForm, occasion, draft } from './guest.js';
 import { arm, play, setMuted } from './sound.js';
@@ -13,7 +13,7 @@ export function home() {
   const live = S.game && S.game.phase !== 'over', filling = !live && !S.game && S.cards.length > 0;
   const sure = () => (!live && !filling) || confirm(live ? 'Leave the game in progress?' : `Empty the bowl? ${plural(S.cards.length, 'card')} will be lost.`);
   show('home', 'home',
-    h('div', { class: 'row topbar' }, h('span'), h('button', { type: 'button', class: 'mini plain', 'aria-pressed': String(!S.muted), 'aria-label': 'Sound', onclick: () => { S.muted = !S.muted; setMuted(S.muted); save(); if (!S.muted) { arm(); play('go'); } redraw(); } }, icon(S.muted ? 'mute' : 'sound'), S.muted ? 'Sound off' : 'Sound on')),
+    h('div', { class: 'row topbar' }, h('span'), h('button', { type: 'button', class: 'mini plain', id: 'snd', 'aria-pressed': String(!S.muted), 'aria-label': 'Sound', onclick: () => { S.muted = !S.muted; setMuted(S.muted); save(); if (!S.muted) { arm(); play('go'); } redraw(); } }, icon(S.muted ? 'mute' : 'sound'), S.muted ? 'Sound off' : 'Sound on')),
     h('header', { class: 'hero' }, bowl(28, 'hello', 'xl'), h('h1', {}, 'Bowlful'), h('p', { class: 'lead' }, 'The party game about the people in the room.')),
     h('div', { class: 'stack' }, live && btn('Resume game', () => go('game'), '', 'play'), S.game?.phase === 'over' && btn('Back to the last results', () => go('game'), 'quiet', 'star'),
       filling && btn(`Keep filling the bowl (${plural(S.cards.length, 'card')})`, () => go('fill'), '', 'bowl'),
@@ -25,6 +25,7 @@ export function home() {
       link('Manage groups', () => go('groups'))),
     h('section', { class: 'how' }, h('p', { class: 'lead mid' }, 'Everyone writes a few cards. Then you guess the same cards three ways, and it gets sillier each time.'),
       h('ol', { class: 'trio' }, R.CLASSIC.map((id, i) => h('li', { class: 'p' + i }, bowl(8, ROUND_MOODS[id]), h('b', {}, R.ROUNDS[id].name))))),
+    ios && hosted && !installed() && h('p', { class: 'panel hint' }, h('b', {}, 'Playing on an iPhone? '), 'Tap Share, then Add to Home Screen, and open Bowlful from there. Safari may clear saved groups after a week without a visit.'),
     S.log.length > 0 && link('Test notes', () => go('notes')));
 }
 export function split() {
@@ -67,6 +68,7 @@ export function pass() {
 }
 export function scan() {
   S.gameId ||= newId(); const url = base + `#join=${S.occasion}.${S.gameId}`, status = h('p', { class: 'count', role: 'status' }, plural(S.cards.length, 'card') + ' in the bowl');
+  const paste = h('input', { id: 'paste', autocomplete: 'off', placeholder: 'https://…', 'aria-label': 'Guest’s link' });
   const video = h('video', { muted: true, hidden: true, playsinline: '' }); let stream, raf, stopped = false;
   const code = qr(url, 'Code guests scan to join'), step = h('ol', { class: 'nums' }, h('li', {}, 'Guests scan this with their camera and write cards.'), h('li', {}, 'Each guest gets a code. You scan it here.'));
   const start = btn('Scan a guest’s code', async () => {
@@ -92,7 +94,7 @@ export function scan() {
   }, '', 'scan');
   const again = btn('Show the join code again', redraw, 'quiet'); again.hidden = true;
   show('home', 'scan', back('Bowl', 'fill'), h('h1', {}, 'Join from any phone'), step, code, video, status,
-    h('div', { class: 'stack' }, start, again, btn('Everyone is in', () => go('fill'), 'quiet'), link('Send the link instead', () => share({ title: 'Bowlful', text: 'Add your cards for the party game', url }, url), 'share')));
+    h('div', { class: 'stack' }, start, again, btn('Everyone is in', () => go('fill'), 'quiet'), h('details', { class: 'panel' }, h('summary', {}, 'Paste a guest’s link'), h('form', { class: 'adder', onsubmit: e => { e.preventDefault(); const r = acceptGuest(paste.value.trim()); paste.value = ''; if (r.bad) return toast('That isn’t a finished Bowlful link'); play('drop'); status.textContent = r.dup ? `${r.g.name} is already in the bowl.` : `${r.g.name}: ${plural(r.added, 'card')} ${r.changed ? 'updated' : 'added'}. ${S.cards.length} in the bowl.`; toast(status.textContent); } }, paste, h('button', { type: 'submit', class: 'btn small quiet' }, 'Add'))), link('Send the link instead', () => share({ title: 'Bowlful', text: 'Add your cards for the party game', url }, url), 'share')));
   onLeave(() => { stopped = true; cancelAnimationFrame(raf); stream?.getTracks().forEach(t => t.stop()); });
 }
 export function incoming(raw) {
@@ -108,7 +110,7 @@ export function teams() {
   const mode = (label, v) => h('button', { type: 'button', id: 'm' + v, 'aria-pressed': String(S.coop === v), onclick: () => go('teams', { coop: v }) }, label);
   const add = h('form', { class: 'adder', onsubmit: e => { e.preventDefault(); if (addPerson(who.value)) { redraw(); document.getElementById('addp')?.focus(); } else if (who.value.trim()) toast(S.people.length >= 24 ? 'That’s the most players a game can hold' : 'That name is already here');  } });
   const who = h('input', { id: 'addp', maxLength: R.MAX_NAME, autocomplete: 'off', placeholder: 'Add a player', 'aria-label': 'Add a player' }); add.append(who, h('button', { type: 'submit', class: 'btn small quiet' }, 'Add'));
-  const chip = (p, t) => h('span', { class: 'person' }, h('button', { type: 'button', disabled: S.coop, 'aria-label': S.coop ? p : `${p}, move to the next team`, onclick: () => { const to = (t + 1) % n; S.teams = S.teams.map((x, i) => ({ ...x, players: i === t ? x.players.filter(y => y !== p) : i === to ? [...x.players, p] : x.players })); redraw(); save(); } }, p), h('button', { type: 'button', 'aria-label': 'Remove ' + p, onclick: () => { S.people = S.people.filter(x => x !== p); go('teams'); } }, icon('x')));
+  const chip = (p, t) => h('span', { class: 'person' }, h('button', { type: 'button', id: 'pl-' + p, disabled: S.coop, 'aria-label': S.coop ? p : `${p}, move to the next team`, onclick: () => { const to = (t + 1) % n; S.teams = S.teams.map((x, i) => ({ ...x, players: i === t ? x.players.filter(y => y !== p) : i === to ? [...x.players, p] : x.players })); redraw(); save(); } }, p), h('button', { type: 'button', 'aria-label': 'Remove ' + p, onclick: () => { S.people = S.people.filter(x => x !== p); go('teams'); } }, icon('x')));
   show('home', 'teams', back('Bowl', 'fill'), h('h1', {}, S.coop ? 'All together' : 'Teams'),
     h('div', { class: 'seg', role: 'group', 'aria-label': 'How to play' }, mode('Teams', false), mode('All together', true)),
     h('p', { class: 'lead' }, S.coop ? 'One team against the bowl. Empty it in as few turns as you can. Best for two or three people.' : S.people.length ? 'Tap a name to switch teams. The phone goes to each player in turn.' : 'Add names and the game says whose turn it is. Or skip that and just play.', few && !S.coop && ' With so few of you, try All together.'),
@@ -116,7 +118,7 @@ export function teams() {
       : h('div', { class: 'names' }, S.teams.map((t, i) => h('div', { class: 'panel team' }, h('div', { class: 'row' }, badge(i), h('input', { id: 'tn' + i, value: t.name, maxLength: R.MAX_NAME, 'aria-label': `Team ${i + 1} name`, onfocus: e => e.target.select(), oninput: e => { S.teams[i].name = e.target.value; save(); } }),
         n > 2 && h('button', { type: 'button', class: 'mini plain', 'aria-label': 'Remove team ' + (i + 1), onclick: () => go('teams', { teams: S.teams.filter((_, k) => k !== i) }) }, icon('x'))), t.players.length > 0 && h('div', { class: 'people' }, t.players.map(p => chip(p, i)))))),
     add, !S.coop && h('div', { class: 'links' }, S.people.length > 2 && link('Shuffle teams', () => { const d = R.deal(S.people, n); go('teams', { teams: S.teams.map((t, i) => ({ ...t, players: d[i] })) }); play('drop'); }, 'again'), n < 4 && link('Add a team', () => go('teams', { teams: [...S.teams, { name: 'Team ' + [1, 2, 3, 4].find(k => !S.teams.some(t => t.name === 'Team ' + k)), players: [] }] }), 'plus')),
-    h('details', { class: 'panel', id: 'clock', open: S.clockOpen, ontoggle: e => { S.clockOpen = e.target.open; } }, h('summary', {}, S.secs ? `${S.secs} seconds per turn` : 'No clock'), h('div', { class: 'seg', role: 'group', 'aria-label': 'Time per turn' }, sec('30s', 30), sec('45s', 45), sec('60s', 60), sec('90s', 90), sec('Off', 0))),
+    h('details', { class: 'panel', id: 'clock', open: S.clockOpen, ontoggle: e => { S.clockOpen = e.target.open; } }, h('summary', {}, S.secs ? `${S.secs} seconds per turn` : 'No clock'), h('div', { class: 'seg', role: 'group', 'aria-label': 'Time per turn' }, sec('30s', 30), sec('45s', 45), sec('60s', 60), sec('90s', 90), sec('Off', 0)), ios && h('p', { class: 'hint' }, 'Turn off silent mode to hear the buzzer.')),
     h('div', { class: 'foot' }, btn(`Play with ${plural(bowlCount(), 'card')}`, () => { arm(); if (!S.coop && S.people.length && S.teams.some(t => !t.players.length)) toast('Tip: one team has no names yet'); startGame(); }, '', 'play')));
 }
 /** Local tally for the test. Nothing leaves the phone unless the host shares it. */

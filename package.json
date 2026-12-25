@@ -1,0 +1,1 @@
+{"name":"bowlful-web-test","private":true,"version":"0.1.0","type":"module","scripts":{"build":"node build.mjs","test":"node --test test/rules.test.mjs","e2e":"node test/e2e.mjs"},"devDependencies":{"@fontsource/bowlby-one":"^5.3.1","esbuild":"^0.28.2","jsqr":"^1.4.0","qrcode-generator":"^1.4.4"}}

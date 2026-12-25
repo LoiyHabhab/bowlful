@@ -1,0 +1,12 @@
+import { build } from 'esbuild'; import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+const r = await build({ entryPoints: ['src/app.js'], bundle: true, minify: true, format: 'iife', target: 'safari15', write: false, charset: 'utf8' });
+const js = r.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
+const font = readFileSync('node_modules/@fontsource/bowlby-one/files/bowlby-one-latin-400-normal.woff2').toString('base64');
+const css = `@font-face{font-family:"Bowlby One";src:url(data:font/woff2;base64,${font}) format("woff2")}` + readFileSync('src/style.css', 'utf8');
+mkdirSync('docs', { recursive: true });
+writeFileSync('docs/index.html', `<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Bowlful</title><meta name="description" content="A party game about the people in the room."><meta name="robots" content="noindex"><meta name="theme-color" content="#07624a"><meta name="referrer" content="no-referrer">
+<link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png">
+<style>${css}</style></head><body data-theme="home"><main id="app"></main><noscript>Bowlful needs JavaScript.</noscript><script>${js}</script></body></html>`);
+console.log('docs/index.html', Math.round(readFileSync('docs/index.html').length / 1024) + ' KB');

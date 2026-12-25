@@ -1,9 +1,15 @@
 // Pure game rules: no DOM, no storage. Reusable by the native app later.
-export const ROUNDS = [
-  { name: 'Describe it', rule: 'Say anything except the words on the card.' },
-  { name: 'One word', rule: 'One single word per card. Choose it well.' },
-  { name: 'Act it out', rule: 'No talking and no sounds. Just act.' },
-];
+export const ROUNDS = {
+  describe: { name: 'Describe it', rule: 'Say anything except the words on the card.' },
+  word: { name: 'One word', rule: 'One single word per card. Choose it well.' },
+  act: { name: 'Act it out', rule: 'No talking and no sounds. Just act.' },
+  blanket: { name: 'Under a blanket', rule: 'Act it out from under a blanket, coat or towel.' },
+  sounds: { name: 'Sound effects', rule: 'Noises only. No words and no acting.' },
+  freeze: { name: 'Freeze', rule: 'Strike one pose per card and hold it. No moving, no talking.' },
+};
+export const BONUS = ['blanket', 'sounds', 'freeze'];
+export const CLASSIC = ['describe', 'word', 'act'];
+export const roundOf = g => ROUNDS[g.rounds[g.round]];
 export const MIN_CARDS = 6, MAX_TEXT = 40, MAX_NAME = 20, MAX_PER_GUEST = 8;
 
 export const clean = (s, max = MAX_TEXT) =>
@@ -23,17 +29,29 @@ export function addCards(cards, texts, by = '') {
   return { cards: out, added };
 }
 
-export function newGame({ cards, teams, secs }) {
+/** Deal names into n teams whose sizes differ by at most one. */
+export function deal(names, n, rnd = Math.random) {
+  const a = [...names];
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return Array.from({ length: n }, (_, t) => a.filter((_, i) => i % n === t));
+}
+
+/** One team means co-op: everyone against the bowl, fewest turns wins. */
+export function newGame({ cards, teams, secs, rounds = CLASSIC }) {
   if (cards.length < MIN_CARDS) throw new Error('Not enough cards');
-  if (teams.length < 2) throw new Error('Need two teams');
+  if (!teams.length) throw new Error('Need a team');
+  if (!rounds.length || rounds.some(r => !ROUNDS[r])) throw new Error('Unknown round');
   return {
-    cards, secs, round: 0, team: 0, phase: 'round',
-    teams: teams.map(name => ({ name, rounds: [0, 0, 0] })),
-    bowl: cards.map(c => c.id), turn: null,
+    cards, secs, rounds, round: 0, team: 0, phase: 'round',
+    teams: teams.map(t => ({ name: t.name, players: t.players ?? [], turns: 0, rounds: rounds.map(() => 0) })),
+    bowl: cards.map(c => c.id), turn: null, turns: 0, givers: {},
     stats: Object.fromEntries(cards.map(c => [c.id, { ms: 0, skips: 0 }])),
     fastest: null, bestTurn: null,
   };
 }
+export const isCoop = g => g.teams.length === 1;
+/** Whose turn it is to give clues, or null when the team has no names. */
+export const giver = (g, team = g.team) => { const t = g.teams[team]; return t.players.length ? t.players[t.turns % t.players.length] : null; };
 export const total = t => t.rounds.reduce((a, b) => a + b, 0);
 export const cardOf = (g, id) => g.cards.find(c => c.id === id);
 
@@ -87,22 +105,34 @@ export function commitTurn(g) {
   const won = g.turn.review.filter(r => r.got).map(r => r.id);
   const stats = { ...g.stats };
   for (const s of g.turn.spent) stats[s.id] = { ms: stats[s.id].ms + s.ms, skips: stats[s.id].skips + (s.skip ? 1 : 0) };
+  const who = giver(g), givers = who ? { ...g.givers, [who]: (g.givers[who] ?? 0) + won.length } : g.givers;
   let { fastest, bestTurn } = g;
-  for (const x of g.turn.got) if (won.includes(x.id) && (!fastest || x.ms < fastest.ms)) fastest = { id: x.id, ms: x.ms, team: g.team };
-  if (won.length && (!bestTurn || won.length > bestTurn.n)) bestTurn = { n: won.length, team: g.team, round: g.round };
-  const teams = g.teams.map((t, i) => i !== g.team ? t : { ...t, rounds: t.rounds.map((n, r) => r === g.round ? n + won.length : n) });
+  for (const x of g.turn.got) if (won.includes(x.id) && (!fastest || x.ms < fastest.ms)) fastest = { id: x.id, ms: x.ms, team: g.team, by: who };
+  if (won.length && (!bestTurn || won.length > bestTurn.n)) bestTurn = { n: won.length, team: g.team, round: g.round, by: who };
+  const teams = g.teams.map((t, i) => i !== g.team ? t : { ...t, turns: t.turns + 1, rounds: t.rounds.map((n, r) => r === g.round ? n + won.length : n) });
   const bowl = g.bowl.filter(id => !won.includes(id));
-  const base = { ...g, teams, bowl, stats, fastest, bestTurn, turn: null, team: (g.team + 1) % g.teams.length };
+  const base = { ...g, teams, bowl, stats, fastest, bestTurn, givers, turns: g.turns + 1, turn: null, team: (g.team + 1) % g.teams.length };
   if (bowl.length) return { ...base, phase: 'ready' };
-  if (g.round === ROUNDS.length - 1) return { ...base, phase: 'over' };
-  return { ...base, phase: 'round', round: g.round + 1, bowl: g.cards.map(c => c.id) };
+  if (g.round === g.rounds.length - 1) return { ...base, phase: 'over' };
+  return { ...base, phase: 'round', round: g.round + 1, team: trailing(base), bowl: g.cards.map(c => c.id) };
+}
+/** The team that is behind starts the next round; on a tie, play simply passes on. */
+function trailing(g) {
+  const low = Math.min(...g.teams.map(total));
+  for (let i = 0; i < g.teams.length; i++) { const t = (g.team + i) % g.teams.length; if (total(g.teams[t]) === low) return t; }
+}
+/** Bonus round after the game is over, with the same cards. */
+export function addRound(g, id) {
+  if (g.phase !== 'over' || !ROUNDS[id]) return g;
+  return { ...g, phase: 'round', rounds: [...g.rounds, id], round: g.round + 1, team: trailing(g), bowl: g.cards.map(c => c.id), teams: g.teams.map(t => ({ ...t, rounds: [...t.rounds, 0] })) };
 }
 export function results(g) {
   const ranked = [...g.teams].sort((a, b) => total(b) - total(a));
   const top = total(ranked[0]);
   const winners = ranked.filter(t => total(t) === top);
   const hard = [...g.cards].sort((a, b) => g.stats[b.id].skips - g.stats[a.id].skips || g.stats[b.id].ms - g.stats[a.id].ms)[0];
-  return { ranked, winners, hardest: hard, fastest: g.fastest && { ...g.fastest, card: cardOf(g, g.fastest.id) }, bestTurn: g.bestTurn };
+  const star = Object.entries(g.givers).sort((a, b) => b[1] - a[1])[0];
+  return { ranked, winners, star: star?.[1] ? { name: star[0], n: star[1] } : null, pace: g.turns ? top / g.turns : 0, hardest: hard, fastest: g.fastest && { ...g.fastest, card: cardOf(g, g.fastest.id) }, bestTurn: g.bestTurn };
 }
 
 // Guest cards travel inside the link itself, after the #, which browsers never send to a server.

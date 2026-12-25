@@ -1,6 +1,6 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import * as R from '../src/rules.js';
-const mk = (n = 8, teams = ['A', 'B'], secs = 60) => R.newGame({ cards: R.addCards([], Array.from({ length: n }, (_, i) => 'card ' + i)).cards, teams, secs });
+const mk = (n = 8, teams = ['A', 'B'], secs = 60, rounds) => R.newGame({ cards: R.addCards([], Array.from({ length: n }, (_, i) => 'card ' + i)).cards, teams: teams.map(name => typeof name === 'string' ? { name } : name), secs, rounds });
 const turn = (g, n, ms = 1000) => { g = R.startTurn(R.begin(g)); for (let i = 0; i < n && g.phase === 'turn'; i++) g = R.answer(g, 'got', ms); if (g.phase === 'turn') g = R.endTurn(g, 500); return g; };
 
 test('cards are cleaned, capped and de-duplicated', () => {
@@ -9,7 +9,7 @@ test('cards are cleaned, capped and de-duplicated', () => {
   assert.equal(R.addCards(r.cards, ['AUNT ROSA']).added, 0);
   assert.equal(new Set(R.addCards(r.cards.slice(1), ['new']).cards.map(c => c.id)).size, 3);
 });
-test('needs enough cards and teams', () => { assert.throws(() => mk(5)); assert.throws(() => mk(8, ['A'])); });
+test('needs enough cards and teams', () => { assert.throws(() => mk(5)); assert.throws(() => mk(8, [])); assert.throws(() => mk(8, ['A', 'B'], 60, ['nope'])); });
 test('timeout returns the card on screen to the bowl and passes the turn', () => {
   let g = turn(mk(), 3); assert.equal(g.phase, 'review'); assert.equal(g.turn.review.length, 4);
   g = R.commitTurn(g); assert.equal(g.bowl.length, 5); assert.equal(g.teams[0].rounds[0], 3); assert.equal(g.team, 1); assert.equal(g.phase, 'ready');
@@ -54,4 +54,26 @@ test('guest links round-trip, including emoji and accents, and reject junk', () 
   assert.deepEqual(R.unpackGuest(d), { id: 'ab12cd', name: 'Zoë 🎉', cards: ['Tío José', 'the lake house', 'Grandma’s 🥧'] });
   for (const j of ['', null, 'https://evil.example', '#c=!!!!', '#c=AAAA', '#c=____']) assert.equal(R.unpackGuest(j), null);
   const many = R.unpackGuest('#c=' + R.packGuest('ab12cd', 'n'.repeat(80), Array(50).fill('z'.repeat(80)))); assert.equal(many.cards.length, 8); assert.equal(many.name.length, 20);
+});
+
+test('clue-givers rotate within each team and collect credit', () => {
+  let g = mk(12, [{ name: 'A', players: ['Ann', 'Al'] }, { name: 'B', players: ['Bo'] }]); const seen = [];
+  for (let i = 0; i < 5; i++) { seen.push(R.giver(g)); g = R.commitTurn(turn(g, 1)); }
+  assert.deepEqual(seen, ['Ann', 'Bo', 'Al', 'Bo', 'Ann']); assert.deepEqual(g.givers, { Ann: 2, Bo: 2, Al: 1 });
+  assert.equal(R.giver(mk()), null);
+});
+test('co-op and extra rounds play through', () => {
+  let g = mk(6, ['Us'], 60, ['describe', 'sounds', 'word', 'freeze', 'act']); while (g.phase !== 'over') g = R.commitTurn(turn(g, 4));
+  assert.equal(R.total(g.teams[0]), 30); assert.equal(g.turns, 10); assert.equal(R.results(g).pace, 3); assert.ok(R.isCoop(g));
+});
+test('dealing keeps everyone and balances teams', () => { for (let n = 1; n < 12; n++) for (const k of [1, 2, 3, 4]) { const names = Array.from({ length: n }, (_, i) => 'p' + i), d = R.deal(names, k); assert.deepEqual(d.flat().sort(), names.sort()); const z = d.map(x => x.length); assert.ok(Math.max(...z) - Math.min(...z) <= 1); } });
+
+test('the team behind starts the next round', () => {
+  let g = mk(8); g = R.commitTurn(turn(g, 5)); g = R.commitTurn(turn(g, 1)); g = R.commitTurn(turn(g, 9)); // A 7, B 1, A emptied the bowl
+  assert.equal(g.round, 1); assert.equal(g.team, 1);
+});
+test('a bonus round can be added only once the game is over', () => {
+  let g = mk(6); assert.equal(R.addRound(g, 'blanket'), g); while (g.phase !== 'over') g = R.commitTurn(turn(g, 9));
+  g = R.addRound(g, 'blanket'); assert.equal(g.phase, 'round'); assert.equal(g.bowl.length, 6); while (g.phase !== 'over') g = R.commitTurn(turn(g, 9));
+  assert.equal(g.teams.reduce((a, t) => a + R.total(t), 0), 24); assert.equal(R.addRound(g, 'nope'), g);
 });

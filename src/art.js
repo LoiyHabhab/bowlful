@@ -9,6 +9,9 @@ const PATHS = {
   pause: '<path d="M8 5v14M16 5v14"/>', play: '<path d="M7 4.5v15l12-7.5z" fill="currentColor"/>', phone: '<rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M11 18.2h2"/>',
   scan: '<path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M8 8h3v3H8zM13 13h3v3h-3zM13.5 8.5h2M8.5 15h2"/>', share: '<path d="M12 15V3.5M7.5 8 12 3.5 16.5 8M5 12.5V20h14v-7.5"/>',
   again: '<path d="M19.5 12a7.5 7.5 0 1 1-2.4-5.5M19.5 3.5V8H15"/>', undo: '<path d="M8 5 4 9l4 4M4 9h10a5.5 5.5 0 0 1 0 11H9"/>', plus: '<path d="M12 5v14M5 12h14"/>', minus: '<path d="M5 12h14"/>',
+  next: '<path d="m9 5 7 7-7 7"/>', x: '<path d="m6 6 12 12M18 6 6 18"/>', star: '<path d="m12 3 2.7 5.8 6.3.8-4.6 4.3 1.2 6.3L12 17.1l-5.6 3.1 1.2-6.3L3 9.6l6.3-.8z" fill="currentColor"/>',
+  sound: '<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/>', mute: '<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM16 9.5l5 5M21 9.5l-5 5"/>',
+  bolt: '<path d="M13 2.5 5 13.5h6l-1 8 8-11h-6z" fill="currentColor"/>',
   bowl: '<path d="M3 11h18c0 5-3.5 9-9 9s-9-4-9-9ZM8 7.5 10 4M13 7.5 15.5 4"/>',
 };
 export const icon = n => svg('0 0 24 24', 'ic', PATHS[n]);
@@ -34,9 +37,12 @@ const MOODS = {
   talk: { e: 'open', m: 'talk', extra: bubble(`<path d="M178-24h56M178-10h56M178 4h34" stroke="${INK}" stroke-width="6" stroke-linecap="round"/>`), cut: 1 },
   one: { e: 'up', m: 'small', extra: bubble(`<path d="M196-23l12-9V10" fill="none" stroke="${INK}" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>`), cut: 1 },
   mime: { e: 'open', m: 'zip', arms: `<g class="wave">${arm('M222 122q30-10 24-60')}</g><g class="wave l">${arm('M18 122q-30-10-24-60')}</g>` },
+  sounds: { e: 'happy', m: 'talk', extra: `<g class="pop" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round"><path d="M192 34q16-14 14-36M214 46q28-24 24-60M48 34Q32 20 34-2M26 46Q-2 22 2-14"/></g>`, cut: 2 },
+  freeze: { e: 'open', m: 'zip', still: 1, arms: `<g>${arm('M222 122q34 0 30-46')}${arm('M18 122q-32 4-38 40')}</g>`, extra: '<path d="M30 104v26l7 12 7-12v-26M62 104v14l6 10 6-10v-14M168 104v18l6 11 6-11v-18M198 104v28l7 13 7-13v-28" fill="#9fdcff"/><path d="M40 74 46 56M92 56l2-16M150 58l6-16" stroke="#9fdcff" stroke-width="7" stroke-linecap="round"/>' },
+  blanket: { e: 'open', m: 'smile', over: `<path d="M8 204C-2 110 40-8 120-8s122 118 112 212q-14-14-28 0t-28 0-28 0-28 0-28 0-28 0-28 0-28 0Z" fill="#ff8fb8"/><path d="M60 24q-24 80-24 170M120-8v200M180 24q24 80 24 170M28 80q92-24 184 0M14 140q106-24 212 0" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="7"/><g class="blink"><circle cx="92" cy="106" r="20" fill="#fff"/><circle cx="148" cy="106" r="20" fill="#fff"/><circle cx="94" cy="108" r="9"/><circle cx="150" cy="108" r="9"/></g>` },
   win: { e: 'happy', m: 'talk', arms: arm('M222 122q28-14 24-58') + arm('M18 122q-28-14-24-58'), extra: '<g transform="translate(0 30)"><path d="M84 20 76-26l24 18 20-30 20 30 24-18-8 46Z" fill="#ffd23f"/><path d="M84 20h72v10H84z" fill="#f2a900"/></g>', cut: 2 },
 };
-export const ROUND_MOODS = ['talk', 'one', 'mime'];
+export const ROUND_MOODS = { describe: 'talk', word: 'one', act: 'mime', blanket: 'blanket', sounds: 'sounds', freeze: 'freeze' };
 /** n = cards in the bowl; the pile grows with it. */
 export function bowl(n, mood = 'calm', cls = '') {
   const k = MOODS[mood], count = n ? Math.min(k.cut === 2 ? 6 : 14, Math.max(2, Math.ceil(n / 2))) : 0; let s = '';
@@ -48,7 +54,7 @@ export function bowl(n, mood = 'calm', cls = '') {
   return svg('-30 -52 300 262', 'art ' + cls, `<style>.ln{fill:none;stroke:${INK};stroke-width:6;stroke-linecap:round}</style>${k.arms || ''}<g>${s}</g>
 <path d="M22 96h196c0 58-32 96-76 99H98c-44-3-76-41-76-99Z" fill="#fff"/><path d="M184 96h34c0 58-32 96-76 99h-14c34-12 56-48 56-99Z" fill="#dce4f3"/><rect x="88" y="193" width="64" height="11" rx="5.5" fill="#ff5a36"/>
 <rect x="12" y="84" width="216" height="21" rx="10.5" fill="#fff"/><path d="M22 105h196l-.6 9H22.6Z" fill="#dce4f3"/>
-<g fill="${INK}">${EYES[k.e]}${MOUTH[k.m]}</g><g fill="#ff8fb8"><ellipse cx="73" cy="147" rx="9" ry="6"/><ellipse cx="167" cy="147" rx="9" ry="6"/></g>${k.extra || ''}`);
+<g fill="${INK}">${EYES[k.e]}${MOUTH[k.m]}</g><g fill="#ff8fb8"><ellipse cx="73" cy="147" rx="9" ry="6"/><ellipse cx="167" cy="147" rx="9" ry="6"/></g>${k.extra || ''}${k.over ? `<g fill="${INK}">${k.over}</g>` : ''}`);
 }
 export const confetti = () => svg('0 0 400 260', 'confetti', Array.from({ length: 34 }, (_, i) =>
   `<rect x="${(i * 137) % 392}" y="${(i * 61) % 210}" width="${7 + i % 3 * 3}" height="${12 - i % 3 * 2}" rx="1.5" fill="${['#ffd23f', '#7cc4ff', '#2ed3b7', '#ff8fb8', '#fff'][i % 5]}" transform="rotate(${i * 41} ${(i * 137) % 392} ${(i * 61) % 210})" style="animation-delay:${(i % 9) * 40}ms"/>`).join(''));

@@ -77,3 +77,9 @@ test('a bonus round can be added only once the game is over', () => {
   g = R.addRound(g, 'blanket'); assert.equal(g.phase, 'round'); assert.equal(g.bowl.length, 6); while (g.phase !== 'over') g = R.commitTurn(turn(g, 9));
   assert.equal(g.teams.reduce((a, t) => a + R.total(t), 0), 24); assert.equal(R.addRound(g, 'nope'), g);
 });
+
+test('time left when the bowl empties is saved for that team only', () => {
+  let g = R.commitTurn(turn(mk(6), 9), 21000); assert.deepEqual(g.teams.map(t => t.carry), [21000, 0]);
+  g = R.commitTurn(turn(g, 1), 9000); assert.equal(g.teams[1].carry, 0); assert.equal(g.teams[0].carry, 21000);
+  g = R.commitTurn(turn(g, 1), 9000); assert.equal(g.teams[0].carry, 0);
+});

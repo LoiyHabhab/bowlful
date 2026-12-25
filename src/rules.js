@@ -43,7 +43,7 @@ export function newGame({ cards, teams, secs, rounds = CLASSIC }) {
   if (!rounds.length || rounds.some(r => !ROUNDS[r])) throw new Error('Unknown round');
   return {
     cards, secs, rounds, round: 0, team: 0, phase: 'round',
-    teams: teams.map(t => ({ name: t.name, players: t.players ?? [], turns: 0, rounds: rounds.map(() => 0) })),
+    teams: teams.map(t => ({ name: t.name, players: t.players ?? [], turns: 0, carry: 0, rounds: rounds.map(() => 0) })),
     bowl: cards.map(c => c.id), turn: null, turns: 0, givers: {},
     stats: Object.fromEntries(cards.map(c => [c.id, { ms: 0, skips: 0 }])),
     fastest: null, bestTurn: null,
@@ -101,7 +101,8 @@ export function endTurn(g, ms = 0) {
 export const toggle = (g, id) => ({
   ...g, turn: { ...g.turn, review: g.turn.review.map(r => r.id === id ? { ...r, got: !r.got } : r) },
 });
-export function commitTurn(g) {
+/** leftMs: time still on the clock. It is saved for that team's next turn if they emptied the bowl. */
+export function commitTurn(g, leftMs = 0) {
   const won = g.turn.review.filter(r => r.got).map(r => r.id);
   const stats = { ...g.stats };
   for (const s of g.turn.spent) stats[s.id] = { ms: stats[s.id].ms + s.ms, skips: stats[s.id].skips + (s.skip ? 1 : 0) };
@@ -109,7 +110,7 @@ export function commitTurn(g) {
   let { fastest, bestTurn } = g;
   for (const x of g.turn.got) if (won.includes(x.id) && (!fastest || x.ms < fastest.ms)) fastest = { id: x.id, ms: x.ms, team: g.team, by: who };
   if (won.length && (!bestTurn || won.length > bestTurn.n)) bestTurn = { n: won.length, team: g.team, round: g.round, by: who };
-  const teams = g.teams.map((t, i) => i !== g.team ? t : { ...t, turns: t.turns + 1, rounds: t.rounds.map((n, r) => r === g.round ? n + won.length : n) });
+  const teams = g.teams.map((t, i) => i !== g.team ? t : { ...t, turns: t.turns + 1, carry: g.bowl.length === won.length ? Math.max(0, leftMs) : 0, rounds: t.rounds.map((n, r) => r === g.round ? n + won.length : n) });
   const bowl = g.bowl.filter(id => !won.includes(id));
   const base = { ...g, teams, bowl, stats, fastest, bestTurn, givers, turns: g.turns + 1, turn: null, team: (g.team + 1) % g.teams.length };
   if (bowl.length) return { ...base, phase: 'ready' };
